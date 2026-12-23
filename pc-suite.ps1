@@ -2314,6 +2314,53 @@ function Update-AllSoftware {
     }
 }
 
+# -- Oprava systemu (DISM + SFC) ----------------------------------------------
+function Invoke-DismRepair {
+    Write-Host ""
+    Write-Host "  Spoustim opravu systemu pres DISM..." -ForegroundColor Yellow
+    Write-Host "  POZOR: Toto muze trvat nekolik minut." -ForegroundColor DarkGray
+    Write-Host ""
+    try {
+        dism /online /cleanup-image /restorehealth
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "  CHYBA: DISM skoncil s kodem $LASTEXITCODE." -ForegroundColor Red
+            return $false
+        }
+        Write-Host "  DISM dokoncena!" -ForegroundColor Green
+        return $true
+    } catch {
+        Write-Host "  CHYBA pri DISM: $_" -ForegroundColor Red
+        return $false
+    }
+}
+
+function Invoke-SfcScan {
+    Write-Host ""
+    Write-Host "  Spoustim kontrolu a opravu systemu pres SFC..." -ForegroundColor Yellow
+    Write-Host "  POZOR: Toto muze trvat nekolik minut." -ForegroundColor DarkGray
+    Write-Host ""
+    try {
+        sfc /scannow
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "  CHYBA: SFC skoncil s kodem $LASTEXITCODE." -ForegroundColor Red
+            return $false
+        }
+        Write-Host "  SFC dokoncena!" -ForegroundColor Green
+        return $true
+    } catch {
+        Write-Host "  CHYBA pri SFC: $_" -ForegroundColor Red
+        return $false
+    }
+}
+
+function Invoke-SystemRepair {
+    if (Invoke-DismRepair) {
+        Invoke-SfcScan
+    } else {
+        Write-Host "  SFC preskoceno, protoze DISM neprobehla uspesne." -ForegroundColor Yellow
+    }
+}
+
 function Get-UpdatesStatusShort {
     try {
         if (Test-WingetAvailable) {
@@ -2798,6 +2845,12 @@ function Show-Menu-UpdatesAndSoftware {
         Write-MenuItem "4" "Zobrazit dostupne aktualizace software"
         Write-MenuItem "5" "Aktualizovat vsechny aplikace [DOPORUCENO]" Green
         Write-Host ""
+
+        Write-Host "  OPRAVA SYSTEMU:" -ForegroundColor Cyan
+        Write-MenuItem "6" "Oprava systemu - DISM + SFC [DOPORUCENO]" Green
+        Write-MenuItem "7" "Oprava systemu - pouze DISM"
+        Write-MenuItem "8" "Oprava systemu - pouze SFC"
+        Write-Host ""
         
         Write-MenuItem "0" "<- Zpet do hlavniho menu" Yellow
         Write-Host ""
@@ -2809,6 +2862,9 @@ function Show-Menu-UpdatesAndSoftware {
             "3" { Show-InstalledSoftware; Pause-Menu }
             "4" { Show-UpgradableSoftware; Pause-Menu }
             "5" { Update-AllSoftware; Pause-Menu }
+            "6" { Invoke-SystemRepair; Pause-Menu }
+            "7" { Invoke-DismRepair; Pause-Menu }
+            "8" { Invoke-SfcScan; Pause-Menu }
             "0" { return }
             default { Write-Host "  Neplatna volba." -ForegroundColor Red; Start-Sleep 1 }
         }
